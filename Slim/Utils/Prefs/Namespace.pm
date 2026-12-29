@@ -329,12 +329,12 @@ sub savenow {
 
 	main::INFOLOG && $log->info("saving prefs for $class->{'namespace'} to $class->{'file'}");
 
-	eval {
-		my $path = $class->{'file'} . '.tmp';
+	my $path = $class->{'file'} . '.tmp';
 
+	eval {
 		open OUT, '>', $path or die "$!";
-		print OUT YAML::XS::Dump($class->{'prefs'});
-		close OUT;
+		my $written = print OUT YAML::XS::Dump($class->{'prefs'});
+		close(OUT) && $written or die "$!";
 
 		require File::Copy;
 		if (!File::Copy::move($path, $class->{'file'})) {
@@ -342,8 +342,10 @@ sub savenow {
 		}
 	};
 
-	if ($@) {
-		logError("can't save $class->{'file'}: $@");
+	if (my $error = $@) {
+		unlink($path);
+		# this dies if the log is on the same full disk
+		eval { logError("can't save $class->{'file'}: $error") };
 	}
 
 	$class->{'writepending'} = 0;
